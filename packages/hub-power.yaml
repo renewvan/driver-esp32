@@ -13,12 +13,12 @@
 #
 # Winter mode, a stage persisted in flash and written at once, not on the next flash flush:
 #   none      Hub power on. At first boot, after Hub wake, and after any `set true` on Hub power.
-#   counting  the hub plugin sent `renewvan/<driver>/winter-mode/set` true: the hub is shutting
+#   counting  the hub plugin sent `renewvan/driver/<driver>/winter-mode/set` true: the hub is shutting
 #             down; `winter_cut_delay` later the board cuts Hub power. Not cancellable. A reboot in
 #             this stage restarts the full delay (the Pi may still be halting).
 #   cut       Hub power off. A reboot in this stage switches it off again at boot (the Pi gets
 #             under a second of power, the one gap the wiring leaves).
-# `renewvan/<driver>/winter-mode` (retained) is true in counting and cut, false in none: published
+# `renewvan/driver/<driver>/winter-mode` (retained) is true in counting and cut, false in none: published
 # the moment the command is taken (the hub plugin powers the Pi off only after that live `true`) and
 # on every connect, from the variant's `publish_retained_state` script.
 #
@@ -65,7 +65,7 @@ script:
     then:
       - lambda: |-
           const std::string value = id(winter_stage) == 0 ? "false" : "true";
-          id(mqtt_client).publish("renewvan/${driver}/winter-mode", value, 0, true);
+          id(mqtt_client).publish("renewvan/driver/${driver}/winter-mode", value, 0, true);
 
   # The countdown: Hub power off `winter_cut_delay` after the command (or after a reboot mid-count).
   - id: winter_cut
@@ -134,7 +134,7 @@ esphome:
 mqtt:
   on_message:
     # From the hub plugin only (the broker lets no other account write it): unretained JSON true.
-    - topic: renewvan/${driver}/winter-mode/set
+    - topic: renewvan/driver/${driver}/winter-mode/set
       then:
         - lambda: |-
             switch_::Switch *hub = ${('id(relay_' ~ hub_power ~ ')') if hub_power else 'nullptr'};

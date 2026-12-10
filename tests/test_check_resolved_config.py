@@ -30,7 +30,7 @@ esphome:
 mqtt:
   broker: 192.168.1.10
   will_message:
-    topic: renewvan/esp32-front/health
+    topic: renewvan/driver/esp32-front/health
     payload: offline
 """
 
@@ -140,7 +140,7 @@ class ResolvedConfigGuard(unittest.TestCase):
         result = check(RESOLVED.format(version="ci-1234abc"), board="rear")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("renewvan-esp32-rear", result.stderr)
-        self.assertIn("renewvan/esp32-rear/health", result.stderr)
+        self.assertIn("renewvan/driver/esp32-rear/health", result.stderr)
 
     def test_a_dropped_board_substitution_fails_on_the_surviving_placeholder(self):
         resolved = RESOLVED.replace("renewvan-esp32-front", "renewvan-esp32-${{board}}").replace(
@@ -152,19 +152,28 @@ class ResolvedConfigGuard(unittest.TestCase):
 
     def test_health_topic_of_another_driver_fails_even_with_the_right_project_name(self):
         resolved = RESOLVED.format(version="ci-1234abc").replace(
-            "renewvan/esp32-front/health", "renewvan/other/health"
+            "renewvan/driver/esp32-front/health", "renewvan/driver/other/health"
         )
         result = check(resolved)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("renewvan/esp32-front/health", result.stderr)
+        self.assertIn("renewvan/driver/esp32-front/health", result.stderr)
 
     def test_the_old_repo_wide_health_topic_fails(self):
         resolved = RESOLVED.format(version="ci-1234abc").replace(
-            "renewvan/esp32-front/health", "renewvan/esp32/health"
+            "renewvan/driver/esp32-front/health", "renewvan/driver/esp32/health"
         )
         result = check(resolved)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("renewvan/esp32-front/health", result.stderr)
+        self.assertIn("renewvan/driver/esp32-front/health", result.stderr)
+
+    def test_an_old_layout_topic_fails(self):
+        # ADR 0039: every topic's second segment is a kind. A topic left on the contract-1 layout fails.
+        for old in ("renewvan/relay/front-01/state", "renewvan/esp32-front/info"):
+            with self.subTest(topic=old):
+                resolved = RESOLVED.format(version="ci-1234abc") + f"text_sensor:\n  - state_topic: {old}\n"
+                result = check(resolved)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(old, result.stderr)
 
     def test_two_boards_of_one_variant_resolve_to_disjoint_topics(self):
         # Acceptance: different --board names give disjoint info/health/relay topics, observed in
@@ -176,9 +185,9 @@ class ResolvedConfigGuard(unittest.TestCase):
         for board in ("front", "rear"):
             resolved = resolve(esphome, "esp32-8x-relay", board)
             self.assertEqual(resolved.returncode, 0, resolved.stdout + resolved.stderr)
-            topics[board] = set(re.findall(r"renewvan/(?:esp32-[a-z0-9-]+/(?:info|health)|relay/[a-z0-9-]+/[a-z/]+)", resolved.stdout))
-            self.assertIn(f"renewvan/esp32-{board}/info", topics[board])
-            self.assertIn(f"renewvan/relay/{board}-01/state", topics[board])
+            topics[board] = set(re.findall(r"renewvan/(?:driver/esp32-[a-z0-9-]+/(?:info|health|winter-mode)|entity/relay/[a-z0-9-]+/[a-z/]+)", resolved.stdout))
+            self.assertIn(f"renewvan/driver/esp32-{board}/info", topics[board])
+            self.assertIn(f"renewvan/entity/relay/{board}-01/state", topics[board])
             self.assertIn(f'"{board}-08"', resolved.stdout)  # the connect-chain table
             self.assertIn(f'"\\"esp32-{board}\\""', resolved.stdout)  # the relay `driver` payload
         self.assertEqual(topics["front"] & topics["rear"], set())
@@ -200,7 +209,7 @@ class ResolvedConfigGuard(unittest.TestCase):
         # `info` carries the firmware kind (informational); a variant must supply `variant`, which
         # its build then pastes into the retained info payload.
         base = (ROOT / "packages" / "base.yaml").read_text()
-        info = base[base.index("renewvan/${driver}/info"):]
+        info = base[base.index("renewvan/driver/${driver}/info"):]
         self.assertIn('root["variant"] = "${variant}";', info)
         for variant in variants.discover():
             with self.subTest(variant=variant):

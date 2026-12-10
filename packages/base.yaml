@@ -80,7 +80,7 @@ ota:
 
 # The van bus, the same Mosquitto every other driver publishes to.
 #
-# Driver info/health (renewvan/<driver>/info, renewvan/<driver>/health):
+# Driver info/health (renewvan/driver/<driver>/info, renewvan/driver/<driver>/health):
 # - `driver` is `esp32-<board>`: every board is its own Driver, with its own retained info and
 #   health and its own last-will, so a dead board marks only its own Driver `offline`. Two builds
 #   of one variant with different `--board` names share no topic. The variant is not a Driver;
@@ -118,11 +118,11 @@ mqtt:
   clean_session: true
   birth_message:
   will_message:
-    topic: renewvan/${driver}/health
+    topic: renewvan/driver/${driver}/health
     payload: offline
     retain: true
   shutdown_message:
-    topic: renewvan/${driver}/health
+    topic: renewvan/driver/${driver}/health
     payload: offline
     retain: true
   on_connect:
@@ -132,7 +132,7 @@ mqtt:
     - script.execute: publish_retained_state
     # (2) retained Driver info.
     - mqtt.publish:
-        topic: renewvan/${driver}/info
+        topic: renewvan/driver/${driver}/info
         retain: true
         payload: !lambda |-
           json::JsonBuilder builder;
@@ -162,6 +162,6 @@ mqtt:
           return builder.serialize();
     # (3) retained online, last.
     - mqtt.publish:
-        topic: renewvan/${driver}/health
+        topic: renewvan/driver/${driver}/health
         payload: online
         retain: true

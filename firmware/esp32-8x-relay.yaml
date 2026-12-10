@@ -4,7 +4,7 @@
 # Same wire contract and safety rules as esp32-16x-relay (see that file's header and
 # docs/adr/0013-writable-relay-and-its-wire-contract.md in renewvan/hub), for channels
 # `<board>-01` .. `<board>-08`:
-#   renewvan/relay/<id>/state | name | driver   retained; set and name/set are unretained
+#   renewvan/entity/relay/<id>/state | name | driver   retained; set and name/set are unretained
 # Every channel is OFF after any reset (restore_mode ALWAYS_OFF), except Hub power, wired
 # normally-closed and ON (packages/hub-power.yaml); relays HOLD their state while
 # WiFi or the broker is down; no `api:` and no `web_server:` (the relay contract forbids both).
@@ -49,7 +49,7 @@ script:
             {"${board}-08", id(relay_relay_08), &id(name_relay_08)},
           };
           for (const Channel &c : channels) {
-            std::string base = std::string("renewvan/relay/") + c.id;
+            std::string base = std::string("renewvan/entity/relay/") + c.id;
             // An explicit std::string: a const char* here binds the (topic, payload, length, qos)
             // overload, which sent an empty, unretained payload.
             // The owning Driver, a JSON string, retained with the rest of the instance's identity.
