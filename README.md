@@ -26,10 +26,10 @@ variant (see `GLOSSARY.md`).
 **Every board is its own Driver, with the key `esp32-<name>`.** The name is compiled into the firmware, so
 reflashing with the same name is the same Driver. Everything on the bus derives from it:
 
-- `renewvan/esp32-<name>/info` and `renewvan/esp32-<name>/health`, retained, with the board's own last-will: a dead
+- `renewvan/driver/esp32-<name>/info` and `renewvan/driver/esp32-<name>/health`, retained, with the board's own last-will: a dead
   board marks only its own Driver `offline`. `info` carries an optional, informational `variant` (consumers must
   not branch on it).
-- relay ids `<name>-<nn>` (`front-01` to `front-16`, topics `renewvan/relay/<id>/...`), `<nn>` zero-padded and
+- relay ids `<name>-<nn>` (`front-01` to `front-16`, topics `renewvan/entity/relay/<id>/...`), `<nn>` zero-padded and
   positional, and each id's retained `driver` is `"esp32-<name>"`. Two boards cannot share a name, so they cannot
   share an id.
 - the ESPHome node name `renewvan-esp32-<name>` (hostname for OTA) and the recovery access point `Renewvan esp32-<name>`.
@@ -37,7 +37,7 @@ reflashing with the same name is the same Driver. Everything on the bus derives 
 **The name is validated before anything is built** (`scripts/variants.py board <name>`, called by `flash.sh`): a
 slug (lowercase letters and digits, starting with a letter, words joined by single hyphens), at most 16 characters
 (the node name is limited to 31), and it must not end in `-<digits>`, so a relay id is never ambiguous with a board
-name. Renaming a board is a new Driver: the old retained `renewvan/esp32-<old>/*` and `renewvan/relay/<old>-<nn>/*`
+name. Renaming a board is a new Driver: the old retained `renewvan/driver/esp32-<old>/*` and `renewvan/entity/relay/<old>-<nn>/*`
 topics must be cleared (see "Removing or renaming a board"). Nothing checks that a name is unused: two boards flashed with
 the same name will overwrite each other's retained state.
 
@@ -93,6 +93,16 @@ scripts/flash.sh esp32-16x-relay --board front # first flash: connect via USB
 scripts/flash.sh --list                        # the variants
 ```
 
+### Cutover to the topic-kind layout: reflash every board
+
+This firmware publishes on the topic-kind layout of
+[renewvan/hub ADR 0039](https://github.com/renewvan/hub/blob/main/docs/adr/0039-topic-kinds.md) (bus contract 2):
+Driver topics under `renewvan/driver/esp32-<name>/`, relays under `renewvan/entity/relay/<id>/`. There is no
+compatibility shim, so **every board in the van must be reflashed** (same `--board` name) as part of the cutover, and
+only after the hub that speaks contract 2 is deployed: until then the broker refuses the new topics and the
+dashboard does not see the board. A board left on an older build keeps publishing the old layout, which the new hub
+ignores. The old-layout retained topics are cleared by the hub's one-off clear step, not by `clear_board.py`.
+
 ### Secrets: one file per board
 
 Everything a board needs is in **one** gitignored file, `secrets/<name>.yaml`, named after the `--board` you flash.
@@ -131,7 +141,7 @@ An update goes over WiFi: `flash.sh <variant> --board <name>` with the same name
 that board's `ota_password`. Another board of the same variant is never reached. `--device <port|address>`
 overrides the target. Re-flashing with the same name keeps the same Driver (and the same retained topics).
 
-Optional and best-effort: before a first flash, `mosquitto_sub -h <broker> -C 1 -W 3 -t 'renewvan/esp32-<name>/info'`
+Optional and best-effort: before a first flash, `mosquitto_sub -h <broker> -C 1 -W 3 -t 'renewvan/driver/esp32-<name>/info'`
 (with a credential that may read) prints a line when that name is already retained on the broker, i.e. the name is
 taken by another board. `flash.sh` does not do this itself.
 
@@ -147,8 +157,8 @@ scripts/clear_board.py <old-name> -- -h <broker> -u <user> -P <password>        
 ```
 
 It finds what is retained for the name, publishes an empty retained message to each topic, and checks that nothing is
-left. It clears `renewvan/esp32-<old>/info`, `renewvan/esp32-<old>/health` and every
-`renewvan/relay/<old>-<nn>/*` (`state`, `name`, `driver`), and nothing of any other board. It refuses while the old
+left. It clears everything under `renewvan/driver/esp32-<old>/` (`info`, `health`, `winter-mode`) and every
+`renewvan/entity/relay/<old>-<nn>/*` (`state`, `name`, `driver`), and nothing of any other board. It refuses while the old
 board's health is still `online` (the board would republish at once) unless `--force`. Everything after `--` goes to
 `mosquitto_sub`/`mosquitto_pub` (host, port, credentials, TLS); the credential must be allowed to publish those topics
 (the hub's admin account, or the board's own). With its info and health gone, the Driver has nothing left to show on the bus.
@@ -250,11 +260,11 @@ while Winter mode holds the hub off.
 Hub power is reserved: a plain `set false` is refused and logged (its only way off is Winter mode), and `set true`
 ends a Winter mode. Winter mode is a stage kept in flash and committed at once:
 
-| Stage      | Entered when                                                | At boot                       | `renewvan/<driver>/winter-mode` |
-| ---------- | ----------------------------------------------------------- | ----------------------------- | ------------------------------- |
-| `none`     | first boot, Hub wake, `set true` on Hub power               | Hub power on                  | `false`                         |
-| `counting` | the hub plugin's `renewvan/<driver>/winter-mode/set` `true` | the full 90 s again, then cut | `true`                          |
-| `cut`      | 90 s after the command (`winter_cut_delay`): Hub power off  | Hub power off                 | `true`                          |
+| Stage      | Entered when                                                       | At boot                       | `renewvan/driver/<driver>/winter-mode` |
+| ---------- | ------------------------------------------------------------------ | ----------------------------- | -------------------------------------- |
+| `none`     | first boot, Hub wake, `set true` on Hub power                      | Hub power on                  | `false`                                |
+| `counting` | the hub plugin's `renewvan/driver/<driver>/winter-mode/set` `true` | the full 90 s again, then cut | `true`                                 |
+| `cut`      | 90 s after the command (`winter_cut_delay`): Hub power off         | Hub power off                 | `true`                                 |
 
 The `true` published when the command is taken is the hub plugin's confirmation: it powers the Pi off only after
 it. The state topic is also published on every connect. Only the hub plugin's broker account may write
@@ -298,7 +308,8 @@ found under `manifests/`** (a matrix built from the directory), builds `firmware
 
 - the action's reported project version differs from the CI value, or
 - the resolved configuration (`esphome config`) still contains an unexpanded `$placeholder`, or
-- the resolved configuration is not the variant's (project name `renewvan.driver-esp32-<variant>`, node name `renewvan-esp32-<board>`) or does not use the board's health topic `renewvan/esp32-<board>/health`, or
+- the resolved configuration is not the variant's (project name `renewvan.driver-esp32-<variant>`, node name `renewvan-esp32-<board>`) or does not use the board's health topic `renewvan/driver/esp32-<board>/health`, or
+- any `renewvan/<x>/` topic in the resolved configuration has a second segment that is not a topic kind (`entity`, `driver`, `hub`, `demo`), or
 - for the relay, the `publish_retained_state` script and the `packages:` list name different channels.
 
 The placeholder check exists because ESPHome exits 0 on an undeclared substitution.
@@ -336,7 +347,7 @@ variant or the 16x one.
 16-channel switched-load relay driver (lights, a water pump, a fridge, a heater, an inverter enable) on an
 ESP32-WROOM with two chained SN74HC595 shift registers. Entrypoint `firmware/esp32-16x-relay.yaml`, manifest
 `manifests/esp32-16x-relay.json`. Flashed as `--board <name>` it is the Driver `esp32-<name>`: it publishes
-`renewvan/esp32-<name>/info` and `renewvan/esp32-<name>/health`.
+`renewvan/driver/esp32-<name>/info` and `renewvan/driver/esp32-<name>/health`.
 
 ### Hardware
 
@@ -357,13 +368,13 @@ confirm it on the bench.
 
 Per channel `<board>-01` to `<board>-16` (`<id>` below):
 
-| Topic                          | Retained | Payload                                                     |
-| ------------------------------ | -------- | ----------------------------------------------------------- |
-| `renewvan/relay/<id>/state`    | yes      | JSON `true` / `false`, published after the output changed   |
-| `renewvan/relay/<id>/name`     | yes      | JSON string, only once a name has been set                  |
-| `renewvan/relay/<id>/driver`   | yes      | JSON string `"esp32-<board>"`, the owning Driver, always    |
-| `renewvan/relay/<id>/set`      | no       | JSON `true` or `false` only. There is no toggle.            |
-| `renewvan/relay/<id>/name/set` | no       | JSON string, 1 to 63 bytes (bytes, so non-ASCII is shorter) |
+| Topic                                 | Retained | Payload                                                     |
+| ------------------------------------- | -------- | ----------------------------------------------------------- |
+| `renewvan/entity/relay/<id>/state`    | yes      | JSON `true` / `false`, published after the output changed   |
+| `renewvan/entity/relay/<id>/name`     | yes      | JSON string, only once a name has been set                  |
+| `renewvan/entity/relay/<id>/driver`   | yes      | JSON string `"esp32-<board>"`, the owning Driver, always    |
+| `renewvan/entity/relay/<id>/set`      | no       | JSON `true` or `false` only. There is no toggle.            |
+| `renewvan/entity/relay/<id>/name/set` | no       | JSON string, 1 to 63 bytes (bytes, so non-ASCII is shorter) |
 
 `state` means the output was commanded and latched. It does **not** mean the load is energised: with
 no feedback sensor a stuck relay or a blown fuse is not detected.
@@ -445,13 +456,13 @@ manual:
    during boot. Repeat across an OTA update and a pulled power lead.
 2. Confirm there is **no fifteen-minute reboot** with no client connected.
 3. Watch `mosquitto_sub -h <broker> -v 'renewvan/#'` while the board boots: the sixteen `state`
-   topics (each with its `driver` = `"esp32-<name>"`), then `renewvan/esp32-<name>/info` (with `variant`), then
-   `renewvan/esp32-<name>/health` = `online`.
+   topics (each with its `driver` = `"esp32-<name>"`), then `renewvan/driver/esp32-<name>/info` (with `variant`), then
+   `renewvan/driver/esp32-<name>/health` = `online`.
    The info carries `"ip"`: confirm it is the address your router's DHCP table shows for the
    board, and that it also reads on the dashboard under Settings › Drivers › ESP32 16x relay.
-4. `mosquitto_pub -t renewvan/relay/<name>-01/set -m true` switches channel 1 and `state` becomes
+4. `mosquitto_pub -t renewvan/entity/relay/<name>-01/set -m true` switches channel 1 and `state` becomes
    `true` afterwards; `-m false` switches it off.
-5. Publish `'"Water pump"'` to `renewvan/relay/<name>-03/name/set` and confirm the retained `name`;
+5. Publish `'"Water pump"'` to `renewvan/entity/relay/<name>-03/name/set` and confirm the retained `name`;
    power-cycle after 60 seconds and confirm it persists.
 6. Unplug the board's network: its `health` becomes `offline`, the retained `info` stays, and the relays
    hold their state. With a second board on the bus, only the unplugged board's Driver goes `offline`.
@@ -461,7 +472,7 @@ With `hub_power` set (a lamp on the normally-closed contact stands in for the Pi
 7. The info carries `"hub_power": "<name>-<nn>"`; the lamp is lit; `set false` on that relay is refused (logged,
    lamp stays lit).
 8. OTA-update and power-cycle the board: the lamp never goes out.
-9. `mosquitto_pub -t renewvan/esp32-<name>/winter-mode/set -m true`: `renewvan/esp32-<name>/winter-mode` becomes
+9. `mosquitto_pub -t renewvan/driver/esp32-<name>/winter-mode/set -m true`: `renewvan/driver/esp32-<name>/winter-mode` becomes
    `true` at once and the lamp goes out 90 s later. Power-cycle the board: the lamp stays out.
 10. Repeat 9 and power-cycle the board during the 90 s: the lamp goes out 90 s after the board is back.
 11. Hub wake from a phone or `scripts/ble_command.py <name> <nn> on` (or `set true` on the relay): the lamp lights and

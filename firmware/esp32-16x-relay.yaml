@@ -3,11 +3,11 @@
 #
 # The wire contract is docs/adr/0013-writable-relay-and-its-wire-contract.md in renewvan/hub
 # and schema/relay.schema.json. In short, per channel `<board>-01` .. `<board>-16`:
-#   renewvan/relay/<id>/state     retained JSON true/false, published AFTER the output changed
-#   renewvan/relay/<id>/name      retained JSON string, optional (the only label on the wire)
-#   renewvan/relay/<id>/driver    retained JSON string, always "esp32-<board>" (the owning Driver)
-#   renewvan/relay/<id>/set       unretained JSON true / false (no toggle)
-#   renewvan/relay/<id>/name/set  unretained JSON string, 1..63 bytes
+#   renewvan/entity/relay/<id>/state     retained JSON true/false, published AFTER the output changed
+#   renewvan/entity/relay/<id>/name      retained JSON string, optional (the only label on the wire)
+#   renewvan/entity/relay/<id>/driver    retained JSON string, always "esp32-<board>" (the owning Driver)
+#   renewvan/entity/relay/<id>/set       unretained JSON true / false (no toggle)
+#   renewvan/entity/relay/<id>/name/set  unretained JSON string, 1..63 bytes
 #
 # Safety, by design (see the ADR):
 #   * Every channel is OFF after any reset, brownout, update or crash (restore_mode ALWAYS_OFF),
@@ -83,7 +83,7 @@ script:
             {"${board}-16", id(relay_relay_16), &id(name_relay_16)},
           };
           for (const Channel &c : channels) {
-            std::string base = std::string("renewvan/relay/") + c.id;
+            std::string base = std::string("renewvan/entity/relay/") + c.id;
             // An explicit std::string: a const char* here binds the (topic, payload, length, qos)
             // overload, which sent an empty, unretained payload.
             // The owning Driver, a JSON string, retained with the rest of the instance's identity.

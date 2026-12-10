@@ -11,8 +11,10 @@ Fails when:
   * the version the build action reported differs from --expected-version;
   * the resolved configuration is not the --variant's and --board's: its project name is not
     `renewvan.driver-esp32-<variant>`, or its node name is not `renewvan-esp32-<board>`;
-  * the resolved health topic is not the board's Driver key (`renewvan/esp32-<board>/health`,
-    variants.driver_key). A build with no board keeps a literal `${board}`, caught as a placeholder.
+  * the resolved health topic is not the board's Driver key (`renewvan/driver/esp32-<board>/health`,
+    variants.driver_key). A build with no board keeps a literal `${board}`, caught as a placeholder;
+  * any `renewvan/<x>/` topic's second segment is not a topic kind (entity, driver, hub, demo;
+    renewvan/hub ADR 0039), i.e. a topic was left on the old layout.
 
 usage: check_resolved_config.py RESOLVED_YAML --variant V --board B --expected-version V --reported-version V
 """
@@ -29,6 +31,8 @@ PROJECT_NAME = re.compile(
     r"^esphome:\n(?:[ ]{2}.*\n)*?[ ]{2}project:\n(?:[ ]{4}.*\n)*?[ ]{4}name:[ ]*(.*?)[ ]*$",
     re.MULTILINE,
 )
+# A `renewvan/<segment>/` whose segment is not one of the four topic kinds (ADR 0039).
+OLD_LAYOUT = re.compile(r"renewvan/(?!(?:entity|driver|hub|demo)/)[A-Za-z0-9_${}-]+/[^\s\"']*")
 NODE_NAME = re.compile(r"^esphome:\n(?:[ ]{2}.*\n)*?[ ]{2}name:[ ]*(.*?)[ ]*$", re.MULTILINE)
 PROJECT_VERSION = re.compile(
     r"^esphome:\n(?:[ ]{2}.*\n)*?[ ]{2}project:\n(?:[ ]{4}.*\n)*?[ ]{4}version:[ ]*(.*?)[ ]*$",
@@ -63,9 +67,12 @@ def check(resolved, variant, board, expected, reported):
             f"resolved esphome.name is '{node.group(1) if node else None}', expected 'renewvan-esp32-{board}'"
         )
 
-    health = f"renewvan/{variants.driver_key(board)}/health"
+    health = f"renewvan/driver/{variants.driver_key(board)}/health"
     if not re.search(rf"^[ ]+topic:[ ]*{re.escape(health)}[ ]*$", resolved, re.MULTILINE):
         problems.append(f"resolved configuration never uses the health topic {health}")
+
+    for topic in sorted(set(OLD_LAYOUT.findall(resolved))):
+        problems.append(f"old-layout topic (second segment is not a topic kind): {topic}")
 
     if reported != expected:
         problems.append(

@@ -5,8 +5,10 @@ A board is its own Driver `esp32-<name>` (see GLOSSARY.md), and renaming is a ne
 name's retained topics stay on the broker and the old Driver keeps showing. This finds what is
 retained for the name and clears it by publishing an empty retained message to each topic:
 
-  renewvan/esp32-<name>/info and renewvan/esp32-<name>/health     the Driver
-  renewvan/relay/<name>-<nn>/<anything>                            its relay entities (state, name, driver)
+  renewvan/driver/esp32-<name>/<anything>         the Driver (info, health, winter-mode)
+  renewvan/entity/relay/<name>-<nn>/<anything>    its relay entities (state, name, driver)
+
+Only the topic-kind layout (renewvan/hub ADR 0039); old-layout topics are the hub's one-off clear step.
 
 It reads what is actually retained instead of assuming sixteen channels, so a board of any variant
 is cleared. It refuses while the board's health is `online` (a live board would republish at once)
@@ -32,12 +34,12 @@ BUS = "renewvan"
 
 
 def health_topic(board):
-    return f"{BUS}/{variants.driver_key(board)}/health"
+    return f"{BUS}/driver/{variants.driver_key(board)}/health"
 
 
 def subscriptions(board):
     """The filters that cover everything a board can have retained."""
-    return [f"{BUS}/{variants.driver_key(board)}/#", f"{BUS}/relay/+/#"]
+    return [f"{BUS}/driver/{variants.driver_key(board)}/#", f"{BUS}/entity/relay/+/#"]
 
 
 def topics_to_clear(board, topics):
@@ -46,8 +48,8 @@ def topics_to_clear(board, topics):
     A relay id is `<board>-<nn>`; a board name never ends in `-<digits>`, so `front` does not own
     `front-left-01` (that is board `front-left`).
     """
-    driver = f"{BUS}/{variants.driver_key(board)}/"
-    relay = re.compile(rf"^{BUS}/relay/{re.escape(board)}-[0-9]+/.+")
+    driver = f"{BUS}/driver/{variants.driver_key(board)}/"
+    relay = re.compile(rf"^{BUS}/entity/relay/{re.escape(board)}-[0-9]+/.+")
     return sorted({t for t in topics if t.startswith(driver) or relay.match(t)})
 
 

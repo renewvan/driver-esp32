@@ -15,18 +15,22 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import clear_board  # noqa: E402
 
 BUS = [
-    "renewvan/esp32-front/info",
-    "renewvan/esp32-front/health",
-    "renewvan/esp32-front-left/info",
-    "renewvan/esp32-rear/health",
-    "renewvan/relay/front-01/state",
-    "renewvan/relay/front-01/name",
-    "renewvan/relay/front-01/driver",
-    "renewvan/relay/front-16/state",
-    "renewvan/relay/front-left-01/state",
-    "renewvan/relay/frontier-01/state",
-    "renewvan/relay/rear-01/state",
+    "renewvan/driver/esp32-front/info",
+    "renewvan/driver/esp32-front/health",
+    "renewvan/driver/esp32-front-left/info",
+    "renewvan/driver/esp32-rear/health",
+    "renewvan/entity/relay/front-01/state",
+    "renewvan/entity/relay/front-01/name",
+    "renewvan/entity/relay/front-01/driver",
+    "renewvan/entity/relay/front-16/state",
+    "renewvan/entity/relay/front-left-01/state",
+    "renewvan/entity/relay/frontier-01/state",
+    "renewvan/entity/relay/rear-01/state",
     "renewvan/other/front-01",
+    "renewvan/entity/other/front-01/state",
+    # The old layout (ADR 0039 contract 1) is cleared by the hub's one-off step, not here.
+    "renewvan/esp32-front/info",
+    "renewvan/relay/front-01/state",
 ]
 
 
@@ -35,29 +39,29 @@ class TopicsToClear(unittest.TestCase):
         self.assertEqual(
             clear_board.topics_to_clear("front", BUS),
             [
-                "renewvan/esp32-front/health",
-                "renewvan/esp32-front/info",
-                "renewvan/relay/front-01/driver",
-                "renewvan/relay/front-01/name",
-                "renewvan/relay/front-01/state",
-                "renewvan/relay/front-16/state",
+                "renewvan/driver/esp32-front/health",
+                "renewvan/driver/esp32-front/info",
+                "renewvan/entity/relay/front-01/driver",
+                "renewvan/entity/relay/front-01/name",
+                "renewvan/entity/relay/front-01/state",
+                "renewvan/entity/relay/front-16/state",
             ],
         )
 
     def test_a_hyphenated_name_owns_its_own_relays_only(self):
         self.assertEqual(
             clear_board.topics_to_clear("front-left", BUS),
-            ["renewvan/esp32-front-left/info", "renewvan/relay/front-left-01/state"],
+            ["renewvan/driver/esp32-front-left/info", "renewvan/entity/relay/front-left-01/state"],
         )
 
     def test_unknown_board_owns_nothing(self):
         self.assertEqual(clear_board.topics_to_clear("ghost", BUS), [])
 
     def test_parse_retained_keeps_the_payload(self):
-        out = 'renewvan/esp32-front/health "online"\nrenewvan/relay/front-01/state true\n'
+        out = 'renewvan/driver/esp32-front/health "online"\nrenewvan/entity/relay/front-01/state true\n'
         self.assertEqual(
             clear_board.parse_retained(out),
-            {"renewvan/esp32-front/health": '"online"', "renewvan/relay/front-01/state": "true"},
+            {"renewvan/driver/esp32-front/health": '"online"', "renewvan/entity/relay/front-01/state": "true"},
         )
 
 
