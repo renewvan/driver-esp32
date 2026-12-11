@@ -1,7 +1,6 @@
 {
   "product": "ESP32-WROOM-E 16-channel relay",
-  "source": "ESP32-WROOM-E",
   "publishes": ["relay"],
   "manufacturer": "renewvan",
-  "homepage": "https://github.com/renewvan/driver-esp32"
+  "source": "https://github.com/renewvan/driver-esp32"
 }

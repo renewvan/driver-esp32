@@ -26,7 +26,7 @@
 #
 # The board's identity (`board`, and the Driver key `driver` = esp32-<board>) comes from
 # `scripts/flash.sh esp32-16x-relay --board <name>`; the static fields of the kind (product, source,
-# publishes, and the optional manufacturer and homepage) come ONLY from
+# publishes, and the optional manufacturer) come ONLY from
 # manifests/esp32-16x-relay.json. Both are merged in as substitutions by
 # scripts/manifest_substitutions.py; see packages/base.yaml. Relay ids on the bus are
 # `<board>-<nn>`; `relay_<nn>` is only the channel's key inside this file (ESPHome ids, the

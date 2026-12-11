@@ -1,7 +1,6 @@
 {
   "product": "ESP32-E 8-channel relay (LC-Relay-ESP-8R-D5)",
-  "source": "ESP32-E",
   "publishes": ["relay"],
   "manufacturer": "renewvan",
-  "homepage": "https://github.com/renewvan/driver-esp32"
+  "source": "https://github.com/renewvan/driver-esp32"
 }
