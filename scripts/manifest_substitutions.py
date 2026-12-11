@@ -35,7 +35,7 @@ import check_relay_channels
 import variants
 
 REQUIRED = ("product", "source", "publishes")
-OPTIONAL = ("manufacturer", "homepage")
+OPTIONAL = ("manufacturer",)
 # Stamped from the checkout / read from the board / composed from --board, never hand-written.
 FORBIDDEN = ("version", "board_serial", "driver")
 

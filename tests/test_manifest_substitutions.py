@@ -14,10 +14,9 @@ SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "manifest_substitu
 
 FULL = {
     "product": "ESP32 16-channel relay board",
-    "source": "ESP32 with two chained SN74HC595 shift registers",
+    "source": "https://github.com/renewvan/driver-esp32",
     "publishes": ["relay"],
     "manufacturer": "renewvan",
-    "homepage": "https://github.com/renewvan/driver-esp32",
 }
 
 
@@ -48,20 +47,19 @@ class ManifestSubstitutions(unittest.TestCase):
                 "board": "front",
                 "driver": "esp32-front",
                 "product": "ESP32 16-channel relay board",
-                "source": "ESP32 with two chained SN74HC595 shift registers",
+                "source": "https://github.com/renewvan/driver-esp32",
                 "publishes": '[\\"relay\\"]',
                 "manufacturer": "renewvan",
-                "homepage": "https://github.com/renewvan/driver-esp32",
             },
         )
 
     def test_empty_optional_fields_are_omitted_not_blank(self):
-        minimal = {k: v for k, v in FULL.items() if k not in ("manufacturer", "homepage")}
+        minimal = {k: v for k, v in FULL.items() if k != "manufacturer"}
         self.assertEqual(
             set(lines(run(minimal))), {"board", "driver", "product", "source", "publishes"}
         )
 
-        blank = {**FULL, "manufacturer": "", "homepage": ""}
+        blank = {**FULL, "manufacturer": ""}
         self.assertEqual(
             set(lines(run(blank))), {"board", "driver", "product", "source", "publishes"}
         )
@@ -80,8 +78,8 @@ class ManifestSubstitutions(unittest.TestCase):
         self.assertEqual(values["source"], 'a\\"b')
 
     def test_value_containing_equals_survives_a_split_on_first_equals(self):
-        result = run({**FULL, "homepage": "https://example.com/?a=b"})
-        self.assertEqual(lines(result)["homepage"], "https://example.com/?a=b")
+        result = run({**FULL, "source": "https://example.com/?a=b"})
+        self.assertEqual(lines(result)["source"], "https://example.com/?a=b")
 
     def test_esphome_args_mode_emits_nul_separated_dash_s_triples(self):
         # What `esphome -s KEY VALUE ...` needs, so flash.sh and CI share one translation.
@@ -95,10 +93,9 @@ class ManifestSubstitutions(unittest.TestCase):
                 "board": "front",
                 "driver": "esp32-front",
                 "product": "ESP32 16-channel relay board",
-                "source": "ESP32 with two chained SN74HC595 shift registers",
+                "source": "https://github.com/renewvan/driver-esp32",
                 "publishes": '[\\"relay\\"]',
                 "manufacturer": "renewvan",
-                "homepage": "https://github.com/renewvan/driver-esp32",
             },
         )
 
@@ -147,7 +144,7 @@ class ManifestSubstitutions(unittest.TestCase):
         values = lines(by_name)
         self.assertEqual(values["driver"], "esp32-front")
         self.assertEqual(values["publishes"], '[\\"relay\\"]')
-        self.assertEqual(values["homepage"], "https://github.com/renewvan/driver-esp32")
+        self.assertEqual(values["source"], "https://github.com/renewvan/driver-esp32")
 
     def test_an_unknown_variant_name_is_rejected(self):
         result = subprocess.run(

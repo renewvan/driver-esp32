@@ -15,7 +15,7 @@
 #                   from `scripts/flash.sh <variant> --board <name>` (CI passes a fixed board name).
 #                   Composed by scripts/manifest_substitutions.py, validated by
 #                   scripts/variants.py (slug, no trailing -<digits>).
-#   from the build  `product`, `source`, `publishes` (+ optional `manufacturer`, `homepage`):
+#   from the build  `product`, `source`, `publishes` (+ optional `manufacturer`):
 #                   the variant's manifests/<variant>.json, merged in by the same script
 #                   (scripts/flash.sh and CI both call it). The manifest describes the kind only
 #                   and may not carry a `driver`.
@@ -23,7 +23,7 @@
 # fails the guard on the unexpanded placeholder instead of publishing a copy (a build with no
 # board would otherwise publish under a topic literally named `esp32-${board}`).
 #
-# The optional fields are omitted from the manifest when empty, so they are declared here as
+# The optional field is omitted from the manifest when empty, so it is declared here as
 # empty and left out of the published info.
 #
 # `version` is stamped from the checkout by scripts/flash.sh. KEEP the `dev` default:
@@ -32,7 +32,6 @@
 substitutions:
   version: dev
   manufacturer: ""
-  homepage: ""
   # The channel key (`relay_<nn>`) of this board's Hub power, or empty (packages/hub-power.yaml).
   # From the build: scripts/flash.sh reads it from secrets/<board>.yaml.
   hub_power: ""
@@ -144,7 +143,6 @@ mqtt:
           // `publishes` is a JSON array literal from the variant's manifest.
           root["publishes"] = serialized(std::string("${publishes}"));
           if (std::string("${manufacturer}") != "") root["manufacturer"] = "${manufacturer}";
-          if (std::string("${homepage}") != "") root["homepage"] = "${homepage}";
           root["version"] = "${version}";
           root["board_serial"] = get_mac_address_pretty();
           // Hub power, as the relay's bus id `<board>-<nn>` (renewvan/hub ADR 0033), only when set.

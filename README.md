@@ -71,7 +71,7 @@ fields from its manifest.
 
 ## Adding a variant
 
-1. `manifests/<variant>.json`: `product`, `source`, `publishes`, and optionally `manufacturer` and `homepage`. No
+1. `manifests/<variant>.json`: `product`, `source`, `publishes`, and optionally `manufacturer`. No
    `driver` (the key is `esp32-<board>`, composed at flash time), `version` or `board_serial`.
 2. `firmware/<variant>.yaml`: the `variant` (equal to `<variant>`), `device_name` (`renewvan-esp32-${board}`), `friendly_name` and `fallback_ap_ssid` substitutions, the
    `esp32:` board, its hardware and entities, a `publish_retained_state` script (publishing each entity's
@@ -232,8 +232,8 @@ board from that tag with `scripts/flash.sh <variant> --board <name>`.
 
 Each board appears as its own Driver (`esp32-<name>`) on the dashboard's Driver page like every other Driver. The
 static fields of the kind live in `manifests/<variant>.json`, the single source. It must not contain `driver`,
-`version` or `board_serial`. Optional fields
-(`manufacturer`, `homepage`) are omitted from the info when empty.
+`version` or `board_serial`. The optional
+`manufacturer` is omitted from the info when empty.
 `scripts/manifest_substitutions.py <variant> --board <name>` (`--board` is required; without it the script fails rather than build placeholders) turns it, with the board's `board` and `driver`, into
 the build's substitutions, for both the flash script and CI. `info` also carries `variant` (the firmware kind,
 informational). `board_serial` is the board's MAC in the form `AA:BB:CC:DD:EE:FF`, so it can be
